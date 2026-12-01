@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { IonGrid, IonRow, IonCol, IonSpinner, IonTitle, IonItem } from '@ionic/angular/standalone';
 import { PatientsService } from '../services/patients.service';
 import { PatientDTO } from '../interfaces/patient';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of, tap } from 'rxjs';
 
 @Component({
   selector: 'app-patient-table',
@@ -17,13 +17,17 @@ export class PatientTable {
 
   // A signal to track the loading state.
   public isLoading = signal(true);
+  public loadError = signal(false);
 
   public patients = toSignal(
     this.patientsService.getPatients().pipe(
+      tap(patients => this.patientsService.setRealPatients(patients)),
+      catchError(() => {
+        this.loadError.set(true);
+        return of([] as PatientDTO[]);
+      }),
       // When the observable completes or errors, set loading to false.
       finalize(() => {
-        console.log("loading finished", this.patients())
-        this.patientsService.setRealPatients(this.patients())
         this.isLoading.set(false)})
     ),
     { initialValue: [] as PatientDTO[] }

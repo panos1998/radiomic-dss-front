@@ -59,7 +59,12 @@ export class Assesments implements OnInit, OnDestroy {
   modalMode: WritableSignal<'view' | 'add'> = signal('view');
   imageSelected:WritableSignal<boolean>=signal(false);
   imagePreview:WritableSignal<string  | null> = signal(null)
-  selectedImage: any;
+  selectedImages: File[] = [];
+  readonly maxSlices = 10;
+  activeHeatmap = signal(0);
+  uploadError = signal('');
+  feedbackSaving = signal(false);
+  feedbackError = signal('');
   invalidImage: WritableSignal<boolean> = signal(false);
   markdownConverter = inject(MarkdownConverterService);
   loading: WritableSignal<boolean> = signal(false);
@@ -95,6 +100,8 @@ export class Assesments implements OnInit, OnDestroy {
   }
   showAssesment(assessment: Assessment){
     this.modalMode.set('view')
+    this.activeHeatmap.set(0);
+    this.feedbackError.set('');
     this.selectedAssessment.set(assessment);
     this.setOpen(true)
   }
@@ -114,69 +121,82 @@ export class Assesments implements OnInit, OnDestroy {
   openContext(){
     const element = document.createElement("input");
   }
-  onFileSelected($event: any) {
-    const file = $event.target.files[0];
-    
-    if (file) {
-      this.imageSelected.set(true);
-      this.selectedImage = file;
-      
-      const reader = new FileReader();
-      
-      // 2. Update the signal inside the callback
-      reader.onload = () => {
-        // We cast to string because readAsDataURL returns a string
-        this.imagePreview.set(reader.result as string); 
-        
-        console.log("imagePreview updated:", this.imagePreview());
-      };
-  
-      reader.readAsDataURL(file); // Make sure this line exists!
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = '';
+    if (file.type !== 'image/png' && !file.name.toLowerCase().endsWith('.png')) {
+      this.uploadError.set('Please select a PNG image.');
+      return;
     }
-  }
-  resetImage(inputElement?: HTMLInputElement){
-    this.imageSelected.set(false)
-    this.invalidImage.set(false);
-    if (inputElement) {
-      inputElement.value = '';
+    if (this.selectedImages.length >= this.maxSlices) {
+      this.uploadError.set('You can add up to 10 slices.');
+      return;
     }
+    this.uploadError.set('');
+    this.selectedImages.push(file);
+    this.imageSelected.set(true);
+    const reader = new FileReader();
+    reader.onload = () => this.imagePreview.set(reader.result as string);
+    reader.readAsDataURL(file);
   }
-  submitAssessment(){
-    const patientId = this.selectedPatient()?.id;
-    const formData = new FormData();
-    formData.append('image_file', this.selectedImage);
-    formData.append('patient_id', patientId || '');
-    console.log("patientId", patientId)
+  resetImage(inputElement?: HTMLInputElement) {
+    this.selectedImages = [];
+    this.imageSelected.set(false);
+    this.imagePreview.set(null);
     this.invalidImage.set(false);
-    this.loading.set(true);
-    if(patientId){
-     this.assessmentsService.postPatientAssessment(formData).subscribe({
-      next: (response:any) =>{
-        if (response.status=="error"){
-          console.log("Invalid image")
-          this.invalidImage.set(true);
-        } else {
-          console.log("Successfully submitted")
-          this.selectedAssessment.set( {
-            id:response.result.id,
-            patientId:response.result.subject.reference.split("/")[1],
-            score:response.result.valueQuantity.value,
-            date:new Date(),
-            notes:response.result.note?.[0]?.text,
-            heatmapURL:this.assessmentsService.getBackendURL()+response.result.component[1].valueString
-
-          })
-          this.modalMode.set('view');
-          this.patientAssessments.set([
-            ...this.patientAssessments(),
-            ...(this.selectedAssessment() ? [this.selectedAssessment()!] : [])
-          ]);      
-          this.loading.set(false);   
-        }
+    this.uploadError.set('');
+    if (inputElement) inputElement.value = '';
+  }
+  changeHeatmap(direction: number) {
+    const total = this.selectedAssessment()?.heatmapURLs?.length || 0;
+    if (total) this.activeHeatmap.update(index => (index + direction + total) % total);
+  }
+  saveFeedback(decision: 'agree' | 'disagree') {
+    const assessment = this.selectedAssessment();
+    if (!assessment?.id || this.feedbackSaving()) return;
+    this.feedbackSaving.set(true);
+    this.feedbackError.set('');
+    this.assessmentsService.saveFeedback(assessment.id, decision).subscribe({
+      next: response => {
+        const updated = this.assessmentsService.convertObservationToAssessment(response.result);
+        this.patientAssessments.update(items => items.map(item => item.id === updated.id ? updated : item));
+        if (this.selectedAssessment()?.id === updated.id) this.selectedAssessment.set(updated);
+        this.feedbackSaving.set(false);
       },
-      error:(error) => console.log("error")
-     })
-    }
+      error: error => {
+        this.feedbackError.set(error.error?.detail || 'Could not save feedback. Please try again.');
+        this.feedbackSaving.set(false);
+      }
+    });
+  }
+  submitAssessment() {
+    const patientId = this.selectedPatient()?.id;
+    if (!patientId || !this.selectedImages.length || this.loading()) return;
+    const formData = new FormData();
+    this.selectedImages.forEach(file => formData.append('image_files', file));
+    formData.append('patient_id', patientId);
+    this.uploadError.set('');
+    this.loading.set(true);
+    this.assessmentsService.postPatientAssessment(formData).subscribe({
+      next: response => {
+        this.loading.set(false);
+        if (response.status !== 'success' || !response.result) {
+          this.uploadError.set(response.error || 'Assessment failed. Please try again.');
+          return;
+        }
+        const assessment = this.assessmentsService.convertObservationToAssessment(response.result);
+        this.selectedAssessment.set(assessment);
+        this.activeHeatmap.set(0);
+        this.patientAssessments.update(items => [...items, assessment]);
+        this.modalMode.set('view');
+      },
+      error: error => {
+        this.loading.set(false);
+        this.uploadError.set(error.error?.detail || 'Assessment failed. Please try again.');
+      }
+    });
   }
 
   getSafeNotes(notes: string): SafeHtml {

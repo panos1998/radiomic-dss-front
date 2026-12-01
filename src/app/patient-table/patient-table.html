@@ -2,6 +2,8 @@
   <div class="loader-container">
     <ion-spinner name="lines"></ion-spinner>
   </div>
+} @else if (loadError()) {
+  <p>Could not load patients. Please check the server connection.</p>
 } @else {
   <ion-grid>
     <ion-row>

@@ -16,13 +16,14 @@
           <ion-col size="12" size-md="6" size-lg="4">
             <ion-card class="assessment-card" (click)="showAssesment(assessment)">
               <ion-card-header>
-                <ion-card-title>Score: {{ assessment.score }}</ion-card-title>
+                <ion-card-title>Score: {{ assessment.score | number: '1.4-4' }}</ion-card-title>
                 <ion-card-subtitle>{{ assessment.date | date: 'longDate' }}</ion-card-subtitle>
               </ion-card-header>
               <ion-card-content>
-                <p [innerHTML]="getSafeNotes(getFirstNWords(assessment.notes))"></p>                <div class="heatmap-container">
+                <p [innerHTML]="getSafeNotes(getFirstNWords(assessment.notes))"></p>
+                <!-- <div class="heatmap-container">
                   <img [src]="assessment.heatmapURL" alt="Heatmap" class="heatmap-image">
-                </div>
+                </div> -->
               </ion-card-content>
             </ion-card>
           </ion-col>
@@ -80,18 +81,35 @@
         }
         @if(selectedAssessment(); as selectedAssessment){
         <ion-item>
-          <ion-title>Score: {{selectedAssessment.score}}</ion-title> 
+          <ion-title>Mean score: {{selectedAssessment.score | number: '1.4-4'}}</ion-title>
+          @if (selectedAssessment.threshold !== undefined) {
+            <p>Threshold: {{selectedAssessment.threshold}} — {{selectedAssessment.score >= selectedAssessment.threshold! ? "at or above threshold" : "below threshold"}}</p>
+          } 
         </ion-item>
-        <ion-item>
-          <ion-list lines="none">
-            <ion-title>AI explanation</ion-title>
-            <ion-item ><p [innerHTML]="getSafeNotes(selectedAssessment.notes)"></p></ion-item>
-          </ion-list>
-        </ion-item>
-        <ion-item><ion-title>GradCam Activation heatmap</ion-title></ion-item>
-        <div class="heatmap-full-container">
-          <ion-img class="heatmap-full" [src]="selectedAssessment.heatmapURL"></ion-img>
+        @if (selectedAssessment.notes) {
+          <ion-item><p [innerHTML]="getSafeNotes(selectedAssessment.notes)"></p></ion-item>
+        }
+        <div class="ion-padding" aria-label="Human review">
+          <p>Do you agree with this assessment?</p>
+          <ion-button (click)="saveFeedback('agree')" [disabled]="feedbackSaving()" [fill]="selectedAssessment.feedback === 'agree' ? 'solid' : 'outline'">Agree</ion-button>
+          <ion-button (click)="saveFeedback('disagree')" [disabled]="feedbackSaving()" [fill]="selectedAssessment.feedback === 'disagree' ? 'solid' : 'outline'">Disagree</ion-button>
+          @if (selectedAssessment.feedback) { <p>Saved feedback: {{selectedAssessment.feedback}}</p> }
+          @if (feedbackSaving()) { <p>Saving feedback…</p> }
+          @if (feedbackError()) { <p role="alert">{{feedbackError()}}</p> }
         </div>
+        <!-- Grad-CAM heatmap carousel disabled.
+        <ion-item><ion-title>Grad-CAM heatmaps</ion-title></ion-item>
+        @if (selectedAssessment.heatmapURLs?.length) {
+          <div class="heatmap-full-container">
+            <ion-img class="heatmap-full" [src]="selectedAssessment.heatmapURLs![activeHeatmap()]"></ion-img>
+            <div class="slider-controls">
+              <ion-button (click)="changeHeatmap(-1)" [disabled]="selectedAssessment.heatmapURLs!.length < 2">Previous</ion-button>
+              <span>Slice {{activeHeatmap() + 1}} / {{selectedAssessment.heatmapURLs!.length}}</span>
+              <ion-button (click)="changeHeatmap(1)" [disabled]="selectedAssessment.heatmapURLs!.length < 2">Next</ion-button>
+            </div>
+          </div>
+        }
+        -->
         }
       } 
       
@@ -99,43 +117,19 @@
         <ion-item>
           <ion-title>Add Assessment</ion-title>
         </ion-item>
-        @if(loading()==true){
-          <p class="ion-text-center">We are processing your CT image</p>
-
-        }
-        @if(invalidImage()==true){
-          <div class="ion-text-center"> Invalid Image submitted</div>
-        }
-        <div class="add-image-container">
-          <div class="ion-text-center add-image-placeholder">
-            
-            @if(imageSelected()==false){
-              <ion-button (click)="fileInput.click()" shape="round">Add CT slice</ion-button>
-            }
-
-            @if(imageSelected()==true){
-              @if(imagePreview()){
-                <ion-img [src]="imagePreview()" class="preview-image"></ion-img>
-              }
-            }
-          </div>
+        @if (loading()) { <p class="ion-text-center">Processing CT slices…</p> }
+        @if (uploadError()) { <p class="ion-text-center" role="alert">{{uploadError()}}</p> }
+        <div class="ion-text-center ion-padding">
+          <p>{{selectedImages.length}} / {{maxSlices}} slices selected</p>
+          <ion-button (click)="fileInput.click()" [disabled]="selectedImages.length >= maxSlices || loading()">Add PNG slice</ion-button>
+          @if (imagePreview()) { <ion-img class="heatmap-full" [src]="imagePreview()"></ion-img> }
+          @if (imageSelected()) {
+            <ion-button color="success" (click)="submitAssessment()" [disabled]="loading()">Upload</ion-button>
+            <ion-button color="danger" (click)="resetImage(fileInput)" [disabled]="loading()">Reset</ion-button>
+          }
         </div>
-
-        @if(imageSelected()==true){
-          <div class="ion-text-center ion-padding">
-            <ion-button shape="round" color="success" (click)="submitAssessment()">Upload</ion-button>
-            <ion-button color="danger" (click)="resetImage(fileInput)" shape="round">Reset</ion-button>
-          </div>
-        }
       }
-
-      <input 
-        type="file" 
-        accept="image/png" 
-        style="display:none;" 
-        (change)="onFileSelected($event)" 
-        #fileInput
-      >
+      <input type="file" accept="image/png" style="display:none" (change)="onFileSelected($event)" #fileInput>
 
     </ion-content>
   </ng-template>

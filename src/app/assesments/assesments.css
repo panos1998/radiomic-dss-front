@@ -1,9 +1,18 @@
 .title-container {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 20px;
-  width:90%
+  width: 100%;
+}
+
+.title-container ion-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .add-assessment-btn {
@@ -11,6 +20,7 @@
   --background: var(--ion-color-success);
   --background-activated: var(--ion-color-success-shade);
   width: 40px;
+  flex: 0 0 40px;
   height: 40px;
   margin-left: 15px;
   font-size: 1.5rem;
@@ -168,3 +178,4 @@
   /* Optional: centers the image within the container */
   object-position: center;
 }
+.slider-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; }

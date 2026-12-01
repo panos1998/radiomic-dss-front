@@ -5,4 +5,7 @@ export interface Assessment {
     date: Date;
     notes: string;
     heatmapURL: string;
+    heatmapURLs?: string[];
+    threshold?: number;
+    feedback?: 'agree' | 'disagree';
   }

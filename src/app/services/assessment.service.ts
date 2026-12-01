@@ -11,7 +11,7 @@ import { Observation } from 'fhir/r4';
 export class AssessmentService {
   // Mock data for patient assessments
   private http = inject(HttpClient);
-  private BACKEND_URL = "https://unblossomed-tari-lightsomely.ngrok-free.dev"
+  private BACKEND_URL = "/api"
   private mockAssessments: Assessment[] = [
     { id:"123",
       patientId: '1',
@@ -79,19 +79,34 @@ export class AssessmentService {
   postPatientAssessment(formData: FormData): Observable<any>{
     return this.http.post(this.BACKEND_URL+'/gemini/assessment/', formData)
   }
+  saveFeedback(id: string, decision: 'agree' | 'disagree'): Observable<{result: Observation}> {
+    return this.http.put<{result: Observation}>(`${this.BACKEND_URL}/assessments/${encodeURIComponent(id)}/feedback`, {decision});
+  }
   getBackendURL():string{
     return this.BACKEND_URL;
   }
   convertObservationToAssessment(obs:Observation):Assessment {
-    const assessment:Assessment = {
-      id:obs?.id || "",
-      patientId:obs?.subject?.reference?.split("/")[1] || "",
-      score:obs.valueQuantity?.value || 0,
-      date:new Date(),
-      notes:obs.note?.[0]?.text || "",
-      heatmapURL:this.BACKEND_URL+obs?.component?.[1]?.valueString || ""
+    const components = obs.component ?? [];
+    const heatmaps = components.filter(component =>
+      component.code?.text === 'GradCAM Path' ||
+      component.code?.coding?.some(coding => coding.display === 'GradCAM Path')
+    ).map(component => component.valueString).filter((path): path is string => !!path)
+      .map(path => this.BACKEND_URL + path);
+    const threshold = components.find(component => component.code?.text === 'Assessment threshold')?.valueQuantity?.value;
+    const feedbackCode = components.find(component => component.code?.text === 'Human review')?.valueCodeableConcept?.coding?.[0]?.code;
+    const feedback = feedbackCode === 'agree' || feedbackCode === 'disagree' ? feedbackCode : undefined;
+    const assessment: Assessment = {
+      id: obs.id || '',
+      patientId: obs.subject?.reference?.split('/')[1] || '',
+      score: obs.valueQuantity?.value ?? 0,
+      date: obs.effectiveDateTime ? new Date(obs.effectiveDateTime) : new Date(),
+      notes: obs.note?.[0]?.text || '',
+      heatmapURL: heatmaps[0] || '',
+      heatmapURLs: heatmaps,
+      threshold,
+      feedback
+    };
 
-    }
     return assessment
   }
 }

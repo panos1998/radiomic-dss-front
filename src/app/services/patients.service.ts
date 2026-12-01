@@ -12,7 +12,7 @@ export class PatientsService {
   public patientObservable = this.patientsSubject.asObservable();
   private http = inject(HttpClient);
   // private FHIR_URL = 'http://localhost:8080/fhir/Patient';
-  private BACKEND_URL = "https://unblossomed-tari-lightsomely.ngrok-free.dev"
+  private BACKEND_URL = "/api"
   
   // Use BehaviorSubject to store and emit the current patient ID
   private selected_patient_changed = new BehaviorSubject<string | undefined>(undefined);
