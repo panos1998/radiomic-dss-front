@@ -3,8 +3,8 @@
     @if(selectedPatient(); as patient) {
     <ion-col size="12" [@slideUp]="patient.id">
       <div class="title-container">
-        <ion-title class="">{{ patient.name }}'s Assessments</ion-title>
-        <ion-button class="add-assessment-btn" (click)="showAddAssessment()">
+        <h2 class="assessment-heading">{{ patient.name }}'s Assessments</h2>
+        <ion-button class="add-assessment-btn" aria-label="Add assessment" (click)="showAddAssessment()">
           <ion-icon name="add-outline" slot="icon-only"></ion-icon>
         </ion-button>
       </div>
