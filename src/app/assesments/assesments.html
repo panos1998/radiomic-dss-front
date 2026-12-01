@@ -80,12 +80,12 @@
         </ion-item>
         }
         @if(selectedAssessment(); as selectedAssessment){
-        <ion-item>
-          <ion-title>Mean score: {{selectedAssessment.score | number: '1.4-4'}}</ion-title>
+        <div class="assessment-result">
+          <h2>Mean score: {{selectedAssessment.score | number: '1.4-4'}}</h2>
           @if (selectedAssessment.threshold !== undefined) {
             <p>Threshold: {{selectedAssessment.threshold}} — {{selectedAssessment.score >= selectedAssessment.threshold! ? "at or above threshold" : "below threshold"}}</p>
           } 
-        </ion-item>
+        </div>
         @if (selectedAssessment.notes) {
           <ion-item><p [innerHTML]="getSafeNotes(selectedAssessment.notes)"></p></ion-item>
         }

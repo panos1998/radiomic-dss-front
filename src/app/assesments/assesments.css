@@ -18,6 +18,24 @@
   overflow-wrap: anywhere;
 }
 
+.assessment-result {
+  padding: 1rem;
+  border-bottom: 1px solid var(--ion-color-light-shade, #ddd);
+}
+
+.assessment-result h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.assessment-result p {
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .add-assessment-btn {
   --border-radius: 50%;
   --background: var(--ion-color-success);
